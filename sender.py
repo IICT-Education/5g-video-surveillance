@@ -22,12 +22,16 @@ def main():
     # Construct address dynamically
     addr = f"tcp://{args.ip}:{args.port}"
 
-    # TASK 1: Open video source and verify if it’s accessible
-    cap = None
+    cap = cv2.VideoCapture(src)
+    if not cap.isOpened():
+        print(f"[ERROR] Cannot open source: {args.source}", file=sys.stderr)
+        sys.exit(1)
 
-    # TASK 2: Initialize ZeroMQ context and bind PUSH socket
     context = zmq.Context()
-    socket = None
+    socket = context.socket(zmq.PUSH)
+    socket.setsockopt(zmq.SNDHWM, 10)  # prevent blocking on slow receivers
+    socket.bind(addr)
+    print(f"[INFO] Sender bound to {addr}")
 
     frame_id = 0
     frame_interval = 1.0 / args.fps
@@ -42,18 +46,14 @@ def main():
                 socket.send_multipart([b"END", b"0", b""])
                 break
 
-            # TASK 3: Encode frame as JPEG and prepare data for transmission
-            result, encimg = None, None
-
+            result, encimg = cv2.imencode('.jpg', frame, encode_param)
             if not result:
                 print("[WARN] Failed to encode frame", file=sys.stderr)
                 continue
             jpg_bytes = encimg.tobytes()
 
-            # TASK 4: Generate a timestamp and send frame data via ZeroMQ
-            timestamp = None
-            
-
+            timestamp = datetime.now(UTC).isoformat(timespec='microseconds') + "Z"
+            socket.send_multipart([str(frame_id).encode(), timestamp.encode(), jpg_bytes])
             if args.verbose and frame_id % 25 == 0:
                 print(f"[DEBUG] Sent frame {frame_id} ({len(jpg_bytes)/1024:.1f} KB) at {timestamp}")
 
@@ -73,3 +73,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

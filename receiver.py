@@ -13,30 +13,27 @@ def main():
     # Construct address dynamically 
     addr = f"tcp://{args.ip}:{args.port}"
 
-    # TASK 1: Initialize ZeroMQ context and connect to sender socket
     context = zmq.Context()
-    socket = None
+    socket = context.socket(zmq.PULL)
+    socket.connect(addr)
     print(f"[INFO] Receiver connected to {addr}")
 
     try:
         while True:
-            
-            # TASK 2: Receive multipart message (frame_id, timestamp, frame data)
-            frame_id, timestamp, jpg_bytes = None, None, None
+            frame_id, timestamp, jpg_bytes = socket.recv_multipart()
 
-            # TASK 3: Check for termination signal from sender
-            
+            if frame_id == b"END":
+                print("[INFO] End of stream received. Closing receiver.")
+                break
 
-            # TASK 4: Decode received JPEG bytes into a video frame
-            frame = None
+            nparr = np.frombuffer(jpg_bytes, np.uint8)
+            frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
             if frame is None:
                 print("[WARN] Failed to decode frame")
                 continue
 
-            # TASK 5: Display the received frame in a window
-
-
+            cv2.imshow("Received Video", frame)
             if args.verbose and int(frame_id) % 25 == 0:
                 print(f"[INFO] Received frame {frame_id.decode()} at {timestamp.decode()}")
             if cv2.waitKey(1) & 0xFF == ord('q'):
@@ -47,9 +44,9 @@ def main():
         print("\n[INFO] Interrupted by user")
 
     finally:
-        # TASK 6: Release all resources and terminate context properly
-
-        
+        cv2.destroyAllWindows()
+        socket.close()
+        context.term()
         print("[INFO] Receiver exited cleanly")
 
 if __name__ == "__main__":
