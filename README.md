@@ -1,60 +1,70 @@
 # Project: 5G Video Surveillance System
 
-## Sprint 2 — 5G Network Simulation and Software Integration
+## Sprint 3 — Performance Logging and Telemetry Visualization
 
 You’re part of a team developing a 5G-based monitoring system for port infrastructure and drone inspections.
-In this sprint, you will integrate the existing video streaming prototype into a **virtual 5G network**.  
-The goal is to route the same ZeroMQ video stream through a **simulated 5G core (Open5GS)** and **user equipment (UERANSIM)** environment.  
+In this sprint, the goal is to extend the prototype with **performance logging and telemetry visualization**, allowing you to observe how video transmission behaves under different 5G network conditions.  
+You will measure latency, frame rate, and transmission stability using logs and visualize the results in Grafana through an InfluxDB database. 
 
 ## Prerequisites
 
-To run this lab locally, you need:
+Before starting this sprint, ensure that:
 
-- **Python 3.10+** – for running the sensor simulation and subscriber scripts → [Official installation guide](https://www.python.org/downloads/)
+- **Sprint 1 and Sprint 2** are completed and the end-to-end video stream over 5G is working.
+- **InfluxDB** and **Grafana** are installed (either on the host or in Docker containers).  
+  → [InfluxDB Installation Guide](https://docs.influxdata.com/influxdb/latest/install/)  
+  → [Grafana Installation Guide](https://grafana.com/docs/grafana/latest/setup-grafana/)
 
-- **Open5GS** - For running a 5G core network with its respective network functions (AMF, SMF, UPF, etc.) → [Open5GS Documentation](https://open5gs.org/open5gs/docs/)  
+> 💡 *If you are using the provided virtual machine*, InfluxDB and Grafana are already included and preconfigured.
 
-- **UERANSIM**  - mobile (UE) and radio access network (RAN) components used to complete the virtual 5G syste → [UERANSIM Documentation](https://github.com/aligungr/UERANSIM/wiki)  
-
-- **Docker & Docker Compose** – for containerized setup of Open5GS and UERANSIM → [Docker installation guide](https://docs.docker.com/get-docker/)
-
-
-> 💡 *Alternatively*, you can use the preconfigured **Virtual Machine** provided with the lab,  
-> which already includes Python, Docker, and all required tools.  
-> This option is recommended if you want a consistent environment across exercises.
 
 ---
 
 ## Main Tasks
 
-### 1. Open5GS Setup and Subscriber Management
-- Verify core components start without errors.
-- Create a subscriber (SIM) profile with IMSI, key, and OPc.  
+### 1. Log Performance Metrics
 
-### 2. UE and RAN Setup
-- Link UERANSIM to the Open5GS core via the appropriate interfaces.  
-- Confirm UE registration and IP address assignment using logs or the Open5GS Web UI
+- Extend the **receiver** to record:
+  - Frame ID and timestamps (sent and received)
+  - Calculated latency (difference between timestamps)
+  - Frame drop count
+- Save these measurements to a local CSV file or directly to an **InfluxDB bucket**.
 
-### 3. Connect the Video Sender to the 5G Network
-- Confirm the UE has a valid 5G IP address and can reach the receiver.
-- Launch `sender.py` from inside the simulated UE environment.  
-    - Update the sender’s connection address to use the assigned 5G IP.
-- Ensure ZeroMQ traffic flows through the 5G data path (verify using `tcpdump`).  
+### 2. Integrate InfluxDB
 
-### 4. Test End-to-End Streaming Over 5G
-- Stream video frames from the sender to the receiver 
-- Log transmission delay using timestamps on both ends.  
-- Observe and compare latency and frame stability against Sprint 1 (local setup).
+- Configure InfluxDB for time-series telemetry storage.  
+- Use the Python `influxdb-client` library to write metrics directly from the receiver and the sender:
+  - Measurement: `video_metrics`
+  - Fields: , `frame-id`, `frame_size_bytes`, `latency_ms`, `frame_drops`
+  - Tags: `source`, `network_profile`
+- Verify data points are written successfully using the InfluxDB UI or API.
+
+### 3. Visualize in Grafana
+
+- Connect Grafana to the InfluxDB data source.
+- Create a **Dashboard** to monitor:
+  - Average latency over time  
+  - Frame rate stability  
+  - Number of dropped frames  
+- Add thresholds or color indicators for real-time performance alerts.
+
+---
 
 ## Expected Outcome
-- Functional Open5GS 5G core and UERANSIM setup.  
-- Successful video frame transmission through the virtual 5G network.  
-- Screenshot or log showing UE registration, IP assignment, and active video stream.
+
+- A working **telemetry pipeline** that logs and visualizes network performance.  
+- A Grafana dashboard displaying latency and FPS metrics in near real time.  
+- CSV or database logs demonstrating the difference between normal and impaired 5G network conditions.  
+
+---
 
 ## Tips & Validation
-- Use `ping` from the UE namespace to verify basic connectivity to the receiver.  
-- Observe Open5GS and UERANSIM logs to confirm successful PDN session establishment.  
-- Collect latency measurements for comparison with Sprint 1 to understand the impact of the 5G data path.
+
+- Use `tc netem` to simulate delay or packet loss on the `uesimtun0` interface and observe changes in Grafana.  
+- Compare latency results from Sprint 1 (local) and Sprint 2 (5G) to quantify the added delay.  
+- Export screenshots of the Grafana dashboard.  
+- Review logs to ensure time synchronization between sender and receiver — using UTC timestamps avoids calculation errors.
+
 
 ## Authors and Acknowledgment
 IICT - International IoT Communication Technologies GmbH
